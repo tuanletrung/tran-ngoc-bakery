@@ -37,7 +37,9 @@ const num=n=>new Intl.NumberFormat('vi-VN').format(Number(n)||0);
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const defaults=()=>({sales:[],customers:[],flour:[{id:'f1',name:'Địa Cầu Nâu 2',bagKg:40,stock:0},{id:'f2',name:'Xe Đạp 1',bagKg:40,stock:0}],production:[],settings:{smallRetail:4000,largeRetail:7000,wholesale:2500}});
-let db;try{db=JSON.parse(localStorage.getItem(KEY))||defaults()}catch{db=defaults()}\n// Cập nhật bảng giá theo chính sách bán hiện tại của cửa hàng.\ndb.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
+let db;try{db=JSON.parse(localStorage.getItem(KEY))||defaults()}catch{db=defaults()}
+// Cập nhật bảng giá theo chính sách bán hiện tại của cửa hàng.
+db.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 let page='dashboard';
 const pages={dashboard:['Tổng quan','Tình hình kinh doanh trong ngày'],sales:['Bán hàng','Ghi nhận đơn hàng và theo dõi lịch sử bán'],customers:['Khách hàng & công nợ','Danh sách khách sỉ, khách lẻ và khoản phải thu'],inventory:['Nguyên liệu','Theo dõi tồn kho bột mì và nhập nguyên liệu'],production:['Sản xuất','Ghi nhận số lượng bánh đã sản xuất'],reports:['Báo cáo','Tổng hợp doanh thu và hoạt động kinh doanh']};
