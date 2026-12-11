@@ -75,7 +75,7 @@ async function activateSession(session){
   if(error)throw error;if(version!==authLoadVersion)return;
   if(data&&data.payload){db=data.payload}
   else{const {error:seedError}=await cloud.from('bakery_data').upsert({id:'main',payload:db,updated_by:session.user.id},{onConflict:'id'});if(seedError)throw seedError}
-  db.sales=db.sales||[];db.customers=db.customers||[];db.dailyDeliveries=db.dailyDeliveries||[];db.dailyPayments=db.dailyPayments||[];db.flour=db.flour||[];db.production=db.production||[];
+  db.sales=db.sales||[];db.retailDaily=db.retailDaily||[];db.customers=db.customers||[];db.dailyDeliveries=db.dailyDeliveries||[];db.dailyPayments=db.dailyPayments||[];db.flour=db.flour||[];db.production=db.production||[];
   db.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
   localStorage.setItem(KEY,JSON.stringify(db));authSession=session;cloudReady=true;
   document.getElementById('authscreen').style.display='none';document.getElementById('bakeryApp').style.display='flex';
@@ -125,7 +125,7 @@ function save(){
  }
 }
 let page='dashboard';
-const pages={dashboard:['Tổng quan','Tình hình kinh doanh trong ngày'],daily:['Sổ giao bánh','Ghi từng đợt giao cho khách mối theo ngày'],sales:['Bán hàng','Ghi nhận đơn hàng và theo dõi lịch sử bán'],customers:['Khách hàng & công nợ','Danh sách khách sỉ, khách lẻ và khoản phải thu'],inventory:['Nguyên liệu','Theo dõi tồn kho bột mì và nhập nguyên liệu'],production:['Sản xuất','Ghi nhận số lượng bánh đã sản xuất'],reports:['Báo cáo','Tổng hợp doanh thu và hoạt động kinh doanh']};
+const pages={dashboard:['Tổng quan','Tình hình kinh doanh trong ngày'],daily:['Sổ giao bánh','Ghi từng đợt giao cho khách mối theo ngày'],sales:['Bán lẻ','Tính sản lượng bán lẻ và theo dõi bánh còn dư'],customers:['Khách hàng & công nợ','Danh sách khách sỉ, khách lẻ và khoản phải thu'],inventory:['Nguyên liệu','Theo dõi tồn kho bột mì và nhập nguyên liệu'],production:['Sản xuất','Ghi nhận số lượng bánh đã sản xuất'],reports:['Báo cáo','Tổng hợp doanh thu và hoạt động kinh doanh']};
 function toast(s){const el=document.getElementById('toastroot');el.innerHTML='<div class="toast">'+s+'</div>';setTimeout(()=>el.innerHTML='',2600)}
 function setPage(p){page=p;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('crumb').textContent=pages[p][0]+' / '+(p==='dashboard'?'Hôm nay':'Quản lý');render()}
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
@@ -223,7 +223,47 @@ function saveDelivery(e){e.preventDefault();let f=new FormData(e.target),name=f.
 function deleteDelivery(id){if(!confirm('Xóa đợt giao này?'))return;db.dailyDeliveries=db.dailyDeliveries.filter(x=>x.id!==id);save();render();toast('Đã xóa đợt giao')}
 
 function salesTable(list){if(!list.length)return '<div class="empty">Chưa có đơn hàng. Tạo đơn đầu tiên để bắt đầu ghi nhận doanh thu.</div>';return '<div class="tablewrap"><table><thead><tr><th>NGÀY</th><th>KHÁCH HÀNG</th><th>LOẠI BÁN</th><th class="right">SỐ LƯỢNG</th><th class="right">THÀNH TIỀN</th><th>THANH TOÁN</th><th></th></tr></thead><tbody>'+list.map(s=>'<tr><td>'+s.date+'</td><td><b>'+esc(s.customer||'Khách lẻ')+'</b></td><td><span class="badge">'+(s.channel==='wholesale'?'Bán sỉ':'Bán lẻ')+'</span></td><td class="right">'+num(s.qty)+'</td><td class="right money"><b>'+money(s.total)+'</b></td><td><span class="badge '+(s.payment==='paid'?'green':'orange')+'">'+(s.payment==='paid'?'Đã thanh toán':'Còn nợ')+'</span></td><td><button class="btn small danger" onclick="deleteSale(\''+s.id+'\')">Xóa</button></td></tr>').join('')+'</tbody></table></div>'}
-function salesPage(){return head('sales','<button class="btn primary" onclick="openSale()">＋ Tạo đơn hàng</button>')+pricePanel()+'<div class="panel"><div class="toolbar"><input id="salesSearch" placeholder="Tìm tên khách hàng..." oninput="filterSales()"><input type="date" id="salesDate" onchange="filterSales()"><select id="salesChannel" onchange="filterSales()"><option value="">Tất cả loại bán</option><option value="retail">Bán lẻ</option><option value="wholesale">Bán sỉ</option></select></div><div id="salesList">'+salesTable(db.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)))+'</div></div>'}
+function retailAvailability(date){
+ const prod=db.production.filter(x=>x.date===date).reduce((a,x)=>{let t=productionTotals(x);a.small+=t.small;a.large+=t.large;return a},{small:0,large:0});
+ const wholesale=db.dailyDeliveries.filter(x=>x.date===date).reduce((a,x)=>a+Number(x.qty||0),0);
+ return {small:Math.max(0,prod.small-wholesale),large:prod.large,producedSmall:prod.small,producedLarge:prod.large,wholesale};
+}
+function retailPage(){
+ const d=document.getElementById('retailDate')?.value||today(),av=retailAvailability(d),saved=(db.retailDaily||[]).find(x=>x.date===d);
+ const soldSmall=saved?Number(saved.soldSmall)||0:0,soldLarge=saved?Number(saved.soldLarge)||0:0;
+ const leftSmall=Math.max(0,av.small-soldSmall),leftLarge=Math.max(0,av.large-soldLarge);
+ return head('sales','<button class="btn" onclick="setPage(\\'production\\')">Xem sản xuất</button>')+
+ pricePanel()+
+ '<section class="panel"><div class="toolbar"><label style="font-size:12px;font-weight:700">Ngày bán</label><input type="date" id="retailDate" value="'+d+'" onchange="renderRetailDate(this.value)"></div>'+
+ '<div class="rowcards"><div class="mini"><small>Bánh nhỏ sản xuất</small><strong>'+num(av.producedSmall)+' ổ</strong></div><div class="mini"><small>Bánh nhỏ giao sỉ</small><strong>'+num(av.wholesale)+' ổ</strong></div><div class="mini"><small>Bánh nhỏ còn bán lẻ</small><strong>'+num(av.small)+' ổ</strong></div><div class="mini"><small>Bánh lớn còn bán lẻ</small><strong>'+num(av.large)+' ổ</strong></div></div>'+
+ (!db.production.some(x=>x.date===d)?'<div class="notice">Ngày này chưa có dữ liệu sản xuất. Hãy ghi sản xuất trước để hệ thống tính số bánh bán lẻ.</div>':'')+
+ '<div class="formgrid" style="margin-top:16px"><div class="field"><label>Bánh nhỏ thực tế đã bán</label><input id="retailSoldSmall" type="number" min="0" step="1" max="'+av.small+'" value="'+soldSmall+'" oninput="updateRetailPreview()"></div><div class="field"><label>Bánh lớn thực tế đã bán</label><input id="retailSoldLarge" type="number" min="0" step="1" max="'+av.large+'" value="'+soldLarge+'" oninput="updateRetailPreview()"></div></div>'+
+ '<div class="rowcards" id="retailPreview"><div class="mini"><small>Doanh thu bánh nhỏ</small><strong class="money">'+money(soldSmall*db.settings.smallRetail)+'</strong></div><div class="mini"><small>Doanh thu bánh lớn</small><strong class="money">'+money(soldLarge*db.settings.largeRetail)+'</strong></div><div class="mini"><small>Tổng doanh thu bán lẻ</small><strong class="money">'+money(soldSmall*db.settings.smallRetail+soldLarge*db.settings.largeRetail)+'</strong></div><div class="mini"><small>Bánh nhỏ còn dư</small><strong>'+num(leftSmall)+' ổ</strong></div><div class="mini"><small>Bánh lớn còn dư</small><strong>'+num(leftLarge)+' ổ</strong></div></div>'+
+ '<div class="modalactions"><button class="btn primary" onclick="saveRetailDay()">Lưu kết quả bán lẻ</button></div></section>'+
+ '<section class="panel"><div class="panelhead"><div><h2>Lịch sử bán lẻ</h2><p>Sản lượng bán thực tế và bánh còn dư theo ngày</p></div></div>'+
+ (!(db.retailDaily||[]).length?'<div class="empty">Chưa có kết quả bán lẻ được ghi nhận.</div>':'<div class="tablewrap"><table><thead><tr><th>NGÀY</th><th class="right">NHỎ ĐÃ BÁN</th><th class="right">LỚN ĐÃ BÁN</th><th class="right">DOANH THU</th><th class="right">NHỎ CÒN DƯ</th><th class="right">LỚN CÒN DƯ</th></tr></thead><tbody>'+(db.retailDaily||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<tr><td>'+x.date+'</td><td class="right">'+num(x.soldSmall)+'</td><td class="right">'+num(x.soldLarge)+'</td><td class="right money"><b>'+money(x.total)+'</b></td><td class="right">'+num(x.leftSmall)+'</td><td class="right">'+num(x.leftLarge)+'</td></tr>').join('')+'</tbody></table></div>')+'</section>'+
+ '<section class="panel"><div class="panelhead"><h2>Lịch sử giao dịch</h2></div><div class="toolbar"><input id="salesSearch" placeholder="Tìm tên khách hàng..." oninput="filterSales()"><input type="date" id="salesDate" onchange="filterSales()"><select id="salesChannel" onchange="filterSales()"><option value="">Tất cả loại bán</option><option value="retail">Bán lẻ</option><option value="wholesale">Bán sỉ</option></select></div><div id="salesList">'+salesTable(db.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)))+'</div></section>';
+}
+function renderRetailDate(d){document.getElementById('app').innerHTML=retailPage();bindActions(document.getElementById('app'))}
+function updateRetailPreview(){
+ const d=document.getElementById('retailDate')?.value||today(),av=retailAvailability(d),s=Number(document.getElementById('retailSoldSmall')?.value)||0,l=Number(document.getElementById('retailSoldLarge')?.value)||0;
+ const el=document.getElementById('retailPreview');if(!el)return;
+ el.innerHTML='<div class="mini"><small>Doanh thu bánh nhỏ</small><strong class="money">'+money(s*db.settings.smallRetail)+'</strong></div><div class="mini"><small>Doanh thu bánh lớn</small><strong class="money">'+money(l*db.settings.largeRetail)+'</strong></div><div class="mini"><small>Tổng doanh thu bán lẻ</small><strong class="money">'+money(s*db.settings.smallRetail+l*db.settings.largeRetail)+'</strong></div><div class="mini"><small>Bánh nhỏ còn dư</small><strong>'+num(Math.max(0,av.small-s))+' ổ</strong></div><div class="mini"><small>Bánh lớn còn dư</small><strong>'+num(Math.max(0,av.large-l))+' ổ</strong></div>';
+}
+function saveRetailDay(){
+ const d=document.getElementById('retailDate')?.value||today(),av=retailAvailability(d),s=Number(document.getElementById('retailSoldSmall')?.value),l=Number(document.getElementById('retailSoldLarge')?.value);
+ if(!Number.isInteger(s)||!Number.isInteger(l)||s<0||l<0)return toast('Số bánh bán phải là số nguyên không âm');
+ if(s>av.small||l>av.large)return toast('Số bánh bán vượt quá số lượng có thể bán lẻ');
+ db.retailDaily=db.retailDaily||[];
+ const total=s*db.settings.smallRetail+l*db.settings.largeRetail;
+ let rec=db.retailDaily.find(x=>x.date===d);
+ if(rec)Object.assign(rec,{soldSmall:s,soldLarge:l,leftSmall:av.small-s,leftLarge:av.large-l,total,availableSmall:av.small,availableLarge:av.large,wholesale:av.wholesale});
+ else db.retailDaily.push({id:uid(),date:d,soldSmall:s,soldLarge:l,leftSmall:av.small-s,leftLarge:av.large-l,total,availableSmall:av.small,availableLarge:av.large,wholesale:av.wholesale});
+ db.sales=db.sales.filter(x=>x.retailDayId!==d);
+ if(s>0)db.sales.push({id:uid(),retailDayId:d,date:d,channel:'retail',customer:'Khách lẻ',product:'small',qty:s,price:db.settings.smallRetail,total:s*db.settings.smallRetail,payment:'paid',note:'Tổng hợp từ sổ bán lẻ'});
+ if(l>0)db.sales.push({id:uid(),retailDayId:d,date:d,channel:'retail',customer:'Khách lẻ',product:'large',qty:l,price:db.settings.largeRetail,total:l*db.settings.largeRetail,payment:'paid',note:'Tổng hợp từ sổ bán lẻ'});
+ save();render();toast('Đã lưu kết quả bán lẻ và số bánh còn dư');
+}
 function filterSales(){let q=(document.getElementById('salesSearch').value||'').toLowerCase(),d=document.getElementById('salesDate').value,c=document.getElementById('salesChannel').value;let l=db.sales.filter(s=>(s.customer||'').toLowerCase().includes(q)&&(!d||s.date===d)&&(!c||s.channel===c)).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById('salesList').innerHTML=salesTable(l)}
 function openSale(){modal('<h2>Tạo đơn hàng mới</h2><form id="saleForm"><div class="formgrid"><div class="field"><label>Ngày bán</label><input name="date" type="date" value="'+today()+'" required></div><div class="field"><label>Hình thức</label><select name="channel" id="channel" onchange="updateSalePrice()"><option value="retail">Bán lẻ</option><option value="wholesale">Bán sỉ</option></select></div><div class="field wide"><label>Tên khách hàng</label><input name="customer" list="customerOptions" placeholder="Khách lẻ hoặc chọn khách đã lưu"><datalist id="customerOptions">'+db.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist></div><div class="field"><label>Loại bánh</label><select name="product" id="product" onchange="updateSalePrice()"><option value="small">Bánh mì nhỏ</option><option value="large">Bánh mì lớn (chỉ bán lẻ)</option></select></div><div class="field"><label>Số lượng (ổ)</label><input name="qty" id="saleQty" type="number" min="1" value="1" oninput="updateSalePrice()" required></div><div class="field"><label>Đơn giá (VNĐ/ổ)</label><input name="price" id="salePrice" type="number" min="0" value="'+db.settings.smallRetail+'" oninput="updateSalePrice(false)" required></div><div class="field"><label>Thanh toán</label><select name="payment"><option value="paid">Đã thanh toán</option><option value="debt">Ghi nợ</option></select></div><div class="field wide"><label>Ghi chú</label><input name="note" placeholder="Không bắt buộc"></div></div><div class="notice" id="saleTotal">Thành tiền: '+money(db.settings.smallRetail)+'</div><div class="modalactions"><button type="button" class="btn" onclick="closeModal()">Hủy</button><button class="btn primary">Lưu đơn hàng</button></div></form>');updateSalePrice();document.getElementById('saleQty').addEventListener('input',updateSalePrice)}
 function updateSalePrice(reset=true){let ch=document.getElementById('channel'),pr=document.getElementById('product'),q=document.getElementById('saleQty'),p=document.getElementById('salePrice');if(!ch||!pr||!q||!p)return;let large=pr.querySelector('option[value="large"]');if(ch.value==='wholesale'){pr.value='small';large.disabled=true}else{large.disabled=false}if(reset)p.value=ch.value==='wholesale'?db.settings.wholesale:(pr.value==='small'?db.settings.smallRetail:db.settings.largeRetail);document.getElementById('saleTotal').textContent='Thành tiền: '+money((Number(q.value)||0)*(Number(p.value)||0))}
@@ -261,6 +301,7 @@ function bindActions(root){
    if(click==='if(event.target===this)closeModal()'){if(event.target===this)closeModal();return}
    let m;
    if(click==='openSale()')return openSale();
+   if(click==='saveRetailDay()')return saveRetailDay();
    if(click==='openDelivery()')return openDelivery();
    if(click==='openCustomer()')return openCustomer();
    if(click==='openFlour()')return openFlour();
@@ -272,11 +313,11 @@ function bindActions(root){
    if((m=click.match(/^deleteSale\('([^']+)'\)$/)))return deleteSale(m[1]);
    if((m=click.match(/^deleteDelivery\('([^']+)'\)$/)))return deleteDelivery(m[1]);
   })}
-  if(input){el.removeAttribute('oninput');el.addEventListener('input',()=>{if(input==='filterSales()')filterSales();else if(input==='updateSalePrice()')updateSalePrice();else if(input==='updateSalePrice(false)')updateSalePrice(false);else if(input==='updateDeliveryTotal()')updateDeliveryTotal()})}
+  if(input){el.removeAttribute('oninput');el.addEventListener('input',()=>{if(input==='filterSales()')filterSales();else if(input==='updateSalePrice()')updateSalePrice();else if(input==='updateSalePrice(false)')updateSalePrice(false);else if(input==='updateDeliveryTotal()')updateDeliveryTotal();else if(input==='updateRetailPreview()')updateRetailPreview()})}
   if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
  });
 }
-function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:salesPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])();bindActions(root)}
+function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:retailPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])();bindActions(root)}
 // Không hiển thị dữ liệu trước khi xác thực và tải dữ liệu đám mây.
 </script>
 </body></html>
