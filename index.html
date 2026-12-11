@@ -17,6 +17,7 @@
  <div class="navlabel">TỔNG QUAN</div><div class="navlist">
  <button class="nav active" data-page="dashboard"><span class="ico">▦</span>Tổng quan</button>
  <button class="nav" data-page="sales"><span class="ico">＋</span>Bán hàng</button>
+ <button class="nav" data-page="daily"><span class="ico">▤</span>Sổ giao bánh</button>
  <button class="nav" data-page="customers"><span class="ico">♙</span>Khách hàng & công nợ</button>
  <button class="nav" data-page="inventory"><span class="ico">▤</span>Nguyên liệu</button>
  <button class="nav" data-page="production"><span class="ico">♨</span>Sản xuất</button>
@@ -36,13 +37,14 @@ const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',ma
 const num=n=>new Intl.NumberFormat('vi-VN').format(Number(n)||0);
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Math.random().toString(36).slice(2,10);
-const defaults=()=>({sales:[],customers:[],flour:[{id:'f1',name:'Địa Cầu Nâu 2',bagKg:40,stock:0},{id:'f2',name:'Xe Đạp 1',bagKg:40,stock:0}],production:[],settings:{smallRetail:4000,largeRetail:7000,wholesale:2500}});
+const defaults=()=>({sales:[],customers:[],dailyDeliveries:[],flour:[{id:'f1',name:'Địa Cầu Nâu 2',bagKg:40,stock:0},{id:'f2',name:'Xe Đạp 1',bagKg:40,stock:0}],production:[],settings:{smallRetail:4000,largeRetail:7000,wholesale:2500}});
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||defaults()}catch{db=defaults()}
 // Cập nhật bảng giá theo chính sách bán hiện tại của cửa hàng.
 db.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
+db.dailyDeliveries=db.dailyDeliveries||[];
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 let page='dashboard';
-const pages={dashboard:['Tổng quan','Tình hình kinh doanh trong ngày'],sales:['Bán hàng','Ghi nhận đơn hàng và theo dõi lịch sử bán'],customers:['Khách hàng & công nợ','Danh sách khách sỉ, khách lẻ và khoản phải thu'],inventory:['Nguyên liệu','Theo dõi tồn kho bột mì và nhập nguyên liệu'],production:['Sản xuất','Ghi nhận số lượng bánh đã sản xuất'],reports:['Báo cáo','Tổng hợp doanh thu và hoạt động kinh doanh']};
+const pages={dashboard:['Tổng quan','Tình hình kinh doanh trong ngày'],daily:['Sổ giao bánh','Ghi từng đợt giao cho khách mối theo ngày'],sales:['Bán hàng','Ghi nhận đơn hàng và theo dõi lịch sử bán'],customers:['Khách hàng & công nợ','Danh sách khách sỉ, khách lẻ và khoản phải thu'],inventory:['Nguyên liệu','Theo dõi tồn kho bột mì và nhập nguyên liệu'],production:['Sản xuất','Ghi nhận số lượng bánh đã sản xuất'],reports:['Báo cáo','Tổng hợp doanh thu và hoạt động kinh doanh']};
 function toast(s){const el=document.getElementById('toastroot');el.innerHTML='<div class="toast">'+s+'</div>';setTimeout(()=>el.innerHTML='',2600)}
 function setPage(p){page=p;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('crumb').textContent=pages[p][0]+' / '+(p==='dashboard'?'Hôm nay':'Quản lý');render()}
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
@@ -63,6 +65,28 @@ function dashboard(){
  '<section class="panel"><div class="panelhead"><div><h2>Thao tác nhanh</h2><p>Các công việc thường dùng</p></div></div><div class="quickgrid"><button class="quick" onclick="openSale()"><span class="qico">🧾</span><strong>Tạo đơn bán</strong><small>Ghi nhận đơn mới</small></button><button class="quick" onclick="setPage(\'inventory\')"><span class="qico">🌾</span><strong>Nhập bột mì</strong><small>Cập nhật tồn kho</small></button><button class="quick" onclick="setPage(\'production\')"><span class="qico">🥖</span><strong>Ghi sản xuất</strong><small>Nhập số bánh làm ra</small></button><button class="quick" onclick="setPage(\'customers\')"><span class="qico">👥</span><strong>Khách hàng</strong><small>Quản lý công nợ</small></button></div></section></div>'+
  '<section class="panel"><div class="panelhead"><div><h2>Đơn hàng gần đây</h2><p>Các giao dịch mới nhất</p></div><button class="btn small" onclick="setPage(\'sales\')">Xem tất cả →</button></div>'+salesTable(db.sales.slice().sort((a,b)=>(b.created||b.date).localeCompare(a.created||a.date)).slice(0,6))+'</section>';
 }
+
+function dailyPage(){
+ const d=document.getElementById('dailyDate')?.value||today(), rows=db.dailyDeliveries.filter(x=>x.date===d);
+ const groups={}; rows.forEach(x=>{(groups[x.customer]||(groups[x.customer]=[])).push(x)});
+ const names=Object.keys(groups).sort((a,b)=>a.localeCompare(b,'vi'));
+ const totalQty=rows.reduce((a,x)=>a+Number(x.qty||0),0);
+ return head('daily','<button class="btn primary" onclick="openDelivery()">＋ Ghi đợt giao</button>')+
+ '<section class="panel"><div class="toolbar"><label style="font-size:12px;font-weight:700">Ngày ghi sổ</label><input type="date" id="dailyDate" value="'+d+'" onchange="renderDailyDate(this.value)"></div>'+
+ '<div class="rowcards"><div class="mini"><small>Số khách mối</small><strong>'+num(names.length)+'</strong></div><div class="mini"><small>Số đợt giao</small><strong>'+num(rows.length)+'</strong></div><div class="mini"><small>Tổng bánh giao sỉ</small><strong>'+num(totalQty)+' ổ</strong></div></div></section>'+
+ '<section class="panel"><div class="panelhead"><div><h2>Sổ giao bánh trong ngày</h2><p>Mỗi khách một dòng, mỗi con số là một đợt giao</p></div><span class="badge green">'+num(totalQty)+' ổ</span></div>'+
+ (!names.length?'<div class="empty">Ngày này chưa có đợt giao nào. Bấm “Ghi đợt giao” để bắt đầu.</div>':
+ '<div class="tablewrap"><table><thead><tr><th>KHÁCH MỐI</th><th>CÁC ĐỢT GIAO (Ổ)</th><th class="right">TỔNG SỐ Ổ</th><th class="right">THÀNH TIỀN</th></tr></thead><tbody>'+
+ names.map(name=>{let a=groups[name],q=a.reduce((n,x)=>n+Number(x.qty||0),0);return '<tr><td><b>'+esc(name)+'</b></td><td>'+a.map((x,i)=>'<span class="badge" style="margin:2px">Đ'+(i+1)+': '+num(x.qty)+'</span>').join(' ')+'</td><td class="right"><b>'+num(q)+'</b></td><td class="right money">'+money(q*db.settings.wholesale)+'</td></tr>'}).join('')+
+ '</tbody></table></div>')+'</section>'+
+ '<section class="panel"><div class="panelhead"><h2>Chi tiết từng lần giao</h2><p>Giữ nguyên thứ tự các đợt đã nhập</p></div>'+
+ (!rows.length?'<div class="empty">Chưa có dữ liệu.</div>':'<div class="tablewrap"><table><thead><tr><th>KHÁCH MỐI</th><th>ĐỢT</th><th class="right">SỐ BÁNH</th><th class="right">TIỀN</th><th></th></tr></thead><tbody>'+rows.map(x=>{let seq=rows.filter(y=>y.customer===x.customer).indexOf(x)+1;return '<tr><td>'+esc(x.customer)+'</td><td>Đợt '+seq+'</td><td class="right">'+num(x.qty)+'</td><td class="right money">'+money(x.qty*db.settings.wholesale)+'</td><td><button class="btn small danger" onclick="deleteDelivery(\''+x.id+'\')">Xóa</button></td></tr>'}).join('')+'</tbody></table></div>')+'</section>';
+}
+function renderDailyDate(d){document.getElementById('app').innerHTML=dailyPage()}
+function openDelivery(){modal('<h2>Ghi nhận đợt giao bánh</h2><form id="deliveryForm"><div class="field"><label>Ngày giao</label><input name="date" type="date" value="'+(document.getElementById('dailyDate')?.value||today())+'" required></div><div class="field"><label>Tên khách mối</label><input name="customer" list="deliveryCustomers" placeholder="Chọn hoặc nhập tên khách" required><datalist id="deliveryCustomers">'+db.customers.map(c=>'<option value="'+esc(c.name)+'">').join('')+'</datalist></div><div class="field"><label>Số bánh giao trong đợt này (ổ)</label><input name="qty" type="number" min="1" step="1" required></div><div class="field"><label>Ghi chú (không bắt buộc)</label><input name="note"></div><div class="notice">Giá sỉ hiện tại: '+money(db.settings.wholesale)+'/ổ. App tự cộng số lượng và thành tiền theo từng khách trong ngày.</div><div class="modalactions"><button type="button" class="btn" onclick="closeModal()">Hủy</button><button class="btn primary">Lưu đợt giao</button></div></form>');document.getElementById('deliveryForm').addEventListener('submit',saveDelivery)}
+function saveDelivery(e){e.preventDefault();let f=new FormData(e.target),name=f.get('customer').trim(),q=Number(f.get('qty'));if(!name||q<1)return;db.dailyDeliveries.push({id:uid(),date:f.get('date'),customer:name,qty:q,note:f.get('note')||'',created:new Date().toISOString()});if(!db.customers.some(c=>c.name.toLowerCase()===name.toLowerCase()))db.customers.push({id:uid(),name,phone:'',type:'Khách sỉ'});save();closeModal();render();toast('Đã lưu đợt giao bánh')}
+function deleteDelivery(id){if(!confirm('Xóa đợt giao này?'))return;db.dailyDeliveries=db.dailyDeliveries.filter(x=>x.id!==id);save();render();toast('Đã xóa đợt giao')}
+
 function salesTable(list){if(!list.length)return '<div class="empty">Chưa có đơn hàng. Tạo đơn đầu tiên để bắt đầu ghi nhận doanh thu.</div>';return '<div class="tablewrap"><table><thead><tr><th>NGÀY</th><th>KHÁCH HÀNG</th><th>LOẠI BÁN</th><th class="right">SỐ LƯỢNG</th><th class="right">THÀNH TIỀN</th><th>THANH TOÁN</th><th></th></tr></thead><tbody>'+list.map(s=>'<tr><td>'+s.date+'</td><td><b>'+esc(s.customer||'Khách lẻ')+'</b></td><td><span class="badge">'+(s.channel==='wholesale'?'Bán sỉ':'Bán lẻ')+'</span></td><td class="right">'+num(s.qty)+'</td><td class="right money"><b>'+money(s.total)+'</b></td><td><span class="badge '+(s.payment==='paid'?'green':'orange')+'">'+(s.payment==='paid'?'Đã thanh toán':'Còn nợ')+'</span></td><td><button class="btn small danger" onclick="deleteSale(\''+s.id+'\')">Xóa</button></td></tr>').join('')+'</tbody></table></div>'}
 function salesPage(){return head('sales','<button class="btn primary" onclick="openSale()">＋ Tạo đơn hàng</button>')+pricePanel()+'<div class="panel"><div class="toolbar"><input id="salesSearch" placeholder="Tìm tên khách hàng..." oninput="filterSales()"><input type="date" id="salesDate" onchange="filterSales()"><select id="salesChannel" onchange="filterSales()"><option value="">Tất cả loại bán</option><option value="retail">Bán lẻ</option><option value="wholesale">Bán sỉ</option></select></div><div id="salesList">'+salesTable(db.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)))+'</div></div>'}
 function filterSales(){let q=(document.getElementById('salesSearch').value||'').toLowerCase(),d=document.getElementById('salesDate').value,c=document.getElementById('salesChannel').value;let l=db.sales.filter(s=>(s.customer||'').toLowerCase().includes(q)&&(!d||s.date===d)&&(!c||s.channel===c)).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById('salesList').innerHTML=salesTable(l)}
@@ -85,7 +109,7 @@ function importData(e){let file=e.target.files[0];if(!file)return;let reader=new
 function modal(html){document.getElementById('modalroot').innerHTML='<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><span class="badge">TRÂN NGỌC BAKERY</span><button class="x" onclick="closeModal()">×</button></div>'+html+'</div></div>';let sf=document.getElementById('saleForm');if(sf)sf.addEventListener('submit',saveSale);let cf=document.getElementById('customerForm');if(cf)cf.addEventListener('submit',saveCustomer);let ff=document.getElementById('flourForm');if(ff)ff.addEventListener('submit',saveFlour);let pf=document.getElementById('productionForm');if(pf)pf.addEventListener('submit',saveProduction)}
 function closeModal(){document.getElementById('modalroot').innerHTML=''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function render(){document.getElementById('app').innerHTML=({dashboard,sales:salesPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])()}
+function render(){document.getElementById('app').innerHTML=({dashboard,daily:dailyPage,sales:salesPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])()}
 render();
 </script>
 </body></html>
