@@ -41,7 +41,8 @@ const defaults=()=>({sales:[],customers:[],dailyDeliveries:[],flour:[{id:'f1',na
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||defaults()}catch{db=defaults()}
 // Cập nhật bảng giá theo chính sách bán hiện tại của cửa hàng.
 db.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
-db.dailyDeliveries=db.dailyDeliveries||[];\ndb.dailyPayments=db.dailyPayments||[];
+db.dailyDeliveries=db.dailyDeliveries||[];
+db.dailyPayments=db.dailyPayments||[];
 // Danh sách khách mối do anh Tuấn xác nhận, giữ nguyên thứ tự sổ tay.
 const masterWholesaleCustomers=['Hữu Hào','K+','Chả Cá','Cô Lé','Heo Con','Đường 45','Dì Út','Chị Diễm','Chị Bưởi','Chị Bé','Thủy tiệm điện','Nguyễn Tất Thành','Chợ 200','Ngô Văn Sở','Đoàn Như Hài','Chị Linh','205 Hoàng Diệu','Lý Nhơn','Chung cư H3'];
 db.customers=db.customers||[];
