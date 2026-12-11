@@ -42,6 +42,19 @@ let db;try{db=JSON.parse(localStorage.getItem(KEY))||defaults()}catch{db=default
 // Cập nhật bảng giá theo chính sách bán hiện tại của cửa hàng.
 db.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
 db.dailyDeliveries=db.dailyDeliveries||[];
+// Danh sách khách mối do anh Tuấn xác nhận, giữ nguyên thứ tự sổ tay.
+const masterWholesaleCustomers=['Hữu Hào','K+','Chả Cá','Cô Lé','Heo Con','Đường 45','Dì Út','Chị Diễm','Chị Bưởi','Chị Bé','Thủy tiệm điện','Nguyễn Tất Thành','Chợ 200','Ngô Văn Sở','Đoàn Như Hài','Chị Linh','205 Hoàng Diệu','Lý Nhơn','Chung cư H3'];
+db.customers=db.customers||[];
+for(const name of masterWholesaleCustomers){
+  if(!db.customers.some(c=>String(c.name||'').trim().toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi'))){
+    db.customers.push({id:uid(),name,phone:'',type:'Khách sỉ'});
+  }
+}
+db.customers.sort((a,b)=>{
+  const ai=masterWholesaleCustomers.findIndex(n=>n.toLocaleLowerCase('vi')===String(a.name||'').trim().toLocaleLowerCase('vi'));
+  const bi=masterWholesaleCustomers.findIndex(n=>n.toLocaleLowerCase('vi')===String(b.name||'').trim().toLocaleLowerCase('vi'));
+  return (ai<0?999:ai)-(bi<0?999:bi);
+});
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 let page='dashboard';
 const pages={dashboard:['Tổng quan','Tình hình kinh doanh trong ngày'],daily:['Sổ giao bánh','Ghi từng đợt giao cho khách mối theo ngày'],sales:['Bán hàng','Ghi nhận đơn hàng và theo dõi lịch sử bán'],customers:['Khách hàng & công nợ','Danh sách khách sỉ, khách lẻ và khoản phải thu'],inventory:['Nguyên liệu','Theo dõi tồn kho bột mì và nhập nguyên liệu'],production:['Sản xuất','Ghi nhận số lượng bánh đã sản xuất'],reports:['Báo cáo','Tổng hợp doanh thu và hoạt động kinh doanh']};
