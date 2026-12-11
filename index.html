@@ -232,7 +232,7 @@ function retailPage(){
  const d=document.getElementById('retailDate')?.value||today(),av=retailAvailability(d),saved=(db.retailDaily||[]).find(x=>x.date===d);
  const soldSmall=saved?Number(saved.soldSmall)||0:0,soldLarge=saved?Number(saved.soldLarge)||0:0;
  const leftSmall=Math.max(0,av.small-soldSmall),leftLarge=Math.max(0,av.large-soldLarge);
- return head('sales','<button class="btn" onclick="setPage(\\'production\\')">Xem sản xuất</button>')+
+ return head('sales','<button class="btn" onclick="setPage(\'production\')">Xem sản xuất</button>')+
  pricePanel()+
  '<section class="panel"><div class="toolbar"><label style="font-size:12px;font-weight:700">Ngày bán</label><input type="date" id="retailDate" value="'+d+'" onchange="renderRetailDate(this.value)"></div>'+
  '<div class="rowcards"><div class="mini"><small>Bánh nhỏ sản xuất</small><strong>'+num(av.producedSmall)+' ổ</strong></div><div class="mini"><small>Bánh nhỏ giao sỉ</small><strong>'+num(av.wholesale)+' ổ</strong></div><div class="mini"><small>Bánh nhỏ còn bán lẻ</small><strong>'+num(av.small)+' ổ</strong></div><div class="mini"><small>Bánh lớn còn bán lẻ</small><strong>'+num(av.large)+' ổ</strong></div></div>'+
@@ -314,7 +314,7 @@ function bindActions(root){
    if((m=click.match(/^deleteDelivery\('([^']+)'\)$/)))return deleteDelivery(m[1]);
   })}
   if(input){el.removeAttribute('oninput');el.addEventListener('input',()=>{if(input==='filterSales()')filterSales();else if(input==='updateSalePrice()')updateSalePrice();else if(input==='updateSalePrice(false)')updateSalePrice(false);else if(input==='updateDeliveryTotal()')updateDeliveryTotal();else if(input==='updateRetailPreview()')updateRetailPreview()})}
-  if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
+  if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='renderRetailDate(this.value)')renderRetailDate(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
  });
 }
 function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:retailPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])();bindActions(root)}
