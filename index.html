@@ -132,7 +132,7 @@ function modal(html){const root=document.getElementById('modalroot');root.innerH
 function closeModal(){document.getElementById('modalroot').innerHTML=''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function bindActions(root){
- root.querySelectorAll('[onclick],[oninput],[onchange]').forEach(el=>{
+ root.querySelectorAll('[onclick],[oninput],[onchange],[data-payment-date]').forEach(el=>{
   const click=el.getAttribute('onclick'), input=el.getAttribute('oninput'), change=el.getAttribute('onchange');
   if(el.hasAttribute('data-payment-date')){el.addEventListener('click',()=>openDailyPayment(el.getAttribute('data-payment-date'),el.getAttribute('data-payment-customer')))}
   if(click){el.removeAttribute('onclick');el.addEventListener('click',function(event){
