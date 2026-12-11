@@ -119,10 +119,32 @@ function saveProduction(e){e.preventDefault();let f=new FormData(e.target);db.pr
 function reportsPage(){let month=today().slice(0,7),ms=db.sales.filter(s=>s.date.startsWith(month)),ret=ms.filter(s=>s.channel==='retail'),wh=ms.filter(s=>s.channel==='wholesale'),debt=ms.filter(s=>s.payment==='debt');let days=[...new Set(ms.map(s=>s.date))].sort();return head('reports','<button class="btn" onclick="exportData()">↓ Sao lưu dữ liệu</button>')+'<div class="stats">'+stat('Doanh thu tháng',money(total(ms)),month,'↗')+stat('Bán lẻ',money(total(ret)),num(qty(ret))+' ổ','▣')+stat('Bán sỉ',money(total(wh)),num(qty(wh))+' ổ','▤')+stat('Công nợ phát sinh',money(total(debt)),num(debt.length)+' đơn chưa trả','◷')+'</div><section class="panel"><div class="panelhead"><h2>Doanh thu theo ngày trong tháng</h2><span class="badge">'+month+'</span></div>'+(!days.length?'<div class="empty">Chưa có dữ liệu trong tháng này.</div>':'<div class="tablewrap"><table><thead><tr><th>NGÀY</th><th class="right">SỐ ĐƠN</th><th class="right">SỐ LƯỢNG BÁNH</th><th class="right">DOANH THU</th></tr></thead><tbody>'+days.map(d=>{let l=daySales(d);return '<tr><td>'+d+'</td><td class="right">'+l.length+'</td><td class="right">'+num(qty(l))+'</td><td class="right money"><b>'+money(total(l))+'</b></td></tr>'}).join('')+'</tbody></table></div>')+'</section><section class="panel"><div class="panelhead"><h2>Sao lưu và khôi phục dữ liệu</h2></div><p class="sub">Dữ liệu hiện được lưu trên trình duyệt của thiết bị này. Hãy sao lưu định kỳ để tránh mất dữ liệu khi đổi máy hoặc xóa dữ liệu trình duyệt.</p><div class="toolbar" style="margin-top:14px"><button class="btn primary" onclick="exportData()">Tải file sao lưu JSON</button><label class="btn">Khôi phục từ file<input type="file" accept="application/json" hidden onchange="importData(event)"></label></div></section>'}
 function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tran-ngoc-bakery-backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('Đã tạo file sao lưu')}
 function importData(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{try{let x=JSON.parse(reader.result);if(!x.sales||!x.flour)throw Error();db=x;save();render();toast('Đã khôi phục dữ liệu')}catch{alert('File sao lưu không hợp lệ')}};reader.readAsText(file)}
-function modal(html){document.getElementById('modalroot').innerHTML='<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><span class="badge">TRÂN NGỌC BAKERY</span><button class="x" onclick="closeModal()">×</button></div>'+html+'</div></div>';let sf=document.getElementById('saleForm');if(sf)sf.addEventListener('submit',saveSale);let cf=document.getElementById('customerForm');if(cf)cf.addEventListener('submit',saveCustomer);let ff=document.getElementById('flourForm');if(ff)ff.addEventListener('submit',saveFlour);let pf=document.getElementById('productionForm');if(pf)pf.addEventListener('submit',saveProduction)}
+function modal(html){const root=document.getElementById('modalroot');root.innerHTML='<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><span class="badge">TRÂN NGỌC BAKERY</span><button class="x" onclick="closeModal()">×</button></div>'+html+'</div></div>';bindActions(root);let sf=document.getElementById('saleForm');if(sf)sf.addEventListener('submit',saveSale);let cf=document.getElementById('customerForm');if(cf)cf.addEventListener('submit',saveCustomer);let ff=document.getElementById('flourForm');if(ff)ff.addEventListener('submit',saveFlour);let pf=document.getElementById('productionForm');if(pf)pf.addEventListener('submit',saveProduction)}
 function closeModal(){document.getElementById('modalroot').innerHTML=''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function render(){document.getElementById('app').innerHTML=({dashboard,daily:dailyPage,sales:salesPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])()}
+function bindActions(root){
+ root.querySelectorAll('[onclick],[oninput],[onchange]').forEach(el=>{
+  const click=el.getAttribute('onclick'), input=el.getAttribute('oninput'), change=el.getAttribute('onchange');
+  if(click){el.removeAttribute('onclick');el.addEventListener('click',function(event){
+   if(click==='if(event.target===this)closeModal()'){if(event.target===this)closeModal();return}
+   let m;
+   if(click==='openSale()')return openSale();
+   if(click==='openDelivery()')return openDelivery();
+   if(click==='openCustomer()')return openCustomer();
+   if(click==='openFlour()')return openFlour();
+   if(click==='openProduction()')return openProduction();
+   if(click==='closeModal()')return closeModal();
+   if(click==='exportData()')return exportData();
+   if((m=click.match(/^setPage\('([^']+)'\)$/)))return setPage(m[1]);
+   if((m=click.match(/^openFlour\('([^']+)'\)$/)))return openFlour(m[1]);
+   if((m=click.match(/^deleteSale\('([^']+)'\)$/)))return deleteSale(m[1]);
+   if((m=click.match(/^deleteDelivery\('([^']+)'\)$/)))return deleteDelivery(m[1]);
+  })}
+  if(input){el.removeAttribute('oninput');el.addEventListener('input',()=>{if(input==='filterSales()')filterSales();else if(input==='updateSalePrice()')updateSalePrice();else if(input==='updateSalePrice(false)')updateSalePrice(false)})}
+  if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
+ });
+}
+function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:salesPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])();bindActions(root)}
 render();
 </script>
 </body></html>
