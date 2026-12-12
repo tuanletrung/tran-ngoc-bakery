@@ -322,7 +322,8 @@ function bindActions(root){
   if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='renderRetailDate(this.value)')renderRetailDate(event.target.value);else if(change==='setDashboardDate(this.value)')setDashboardDate(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
  });
 }
-function setDashboardDate(d){window.dashboardDate=d||today();render()}\nfunction render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:retailPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])();bindActions(root)}
+function setDashboardDate(d){window.dashboardDate=d||today();render()}
+function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:retailPage,customers:customersPage,inventory:inventoryPage,production:productionPage,reports:reportsPage}[page])();bindActions(root)}
 // Không hiển thị dữ liệu trước khi xác thực và tải dữ liệu đám mây.
 </script>
 </body></html>
