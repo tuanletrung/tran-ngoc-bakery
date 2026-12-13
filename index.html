@@ -76,6 +76,7 @@ async function activateSession(session){
   if(data&&data.payload){db=data.payload}
   else{const {error:seedError}=await cloud.from('bakery_data').upsert({id:'main',payload:db,updated_by:session.user.id},{onConflict:'id'});if(seedError)throw seedError}
   db.sales=db.sales||[];db.retailDaily=db.retailDaily||[];db.customers=db.customers||[];db.dailyDeliveries=db.dailyDeliveries||[];db.dailyPayments=db.dailyPayments||[];db.flour=db.flour||[];db.production=db.production||[];
+  db.flourLog=db.flourLog||[];db.flourPurchases=db.flourPurchases||[];const names=['La Bàn Đỏ 999','Chìa Khóa Cam'];db.flour=names.map((name,i)=>{const oldItem=db.flour[i]||{},kg=Number(oldItem.stockKg??(Number(oldItem.stock||0)*40));return {...oldItem,id:'f'+(i+1),name,bagKg:40,stockKg:kg,stock:kg/40,pricePerKg:Number(oldItem.pricePerKg)||[14400,15700][i]}});
   db.settings={...(db.settings||{}),smallRetail:4000,largeRetail:7000,wholesale:2500};
   localStorage.setItem(KEY,JSON.stringify(db));authSession=session;cloudReady=true;
   document.getElementById('authscreen').style.display='none';document.getElementById('bakeryApp').style.display='flex';
