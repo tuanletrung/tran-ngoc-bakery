@@ -346,10 +346,11 @@ function saveProduction(e){
  db.production.push({id:uid(),date:f.get('date'),trays,flourKg:kg,laBanDoKg:la,chiaKhoaCamKg:ch,inputMode:mode,inputValue:value,smallQty:small,largeQty:large,qty:total,product:'Sản lượng ngày',note:f.get('note')||''});
  save();closeModal();render();toast('Đã lưu sản xuất và tự động trừ tồn kho theo tỷ lệ 3:1');
 }
+let selectedExpenseMonth=today().slice(0,7);
 const laborRoles=[{id:'dough230',name:'Thợ cái 1',rate:230000},{id:'dough200',name:'Thợ cái 2',rate:200000},{id:'oven',name:'Thợ vào lò',rate:300000},{id:'delivery',name:'Thợ giao bánh',rate:180000}];
 function expensesPage(){
  db.operatingCosts=db.operatingCosts||{};
- const year=window.expenseYear||today().slice(0,4),month=window.expenseMonth||today().slice(0,7),rec=db.operatingCosts[month]||{electricity:0,laborDays:{}},annual=Array.from({length:12},(_,i)=>{const key=year+'-'+String(i+1).padStart(2,'0'),r=db.operatingCosts[key]||{electricity:0,laborDays:{}},labor=laborRoles.reduce((a,x)=>a+x.rate*(Number(r.laborDays?.[x.id])||0),0);return {month:key,electricity:Number(r.electricity)||0,labor,total:(Number(r.electricity)||0)+labor,has:!!db.operatingCosts[key]}});
+ const month=selectedExpenseMonth,year=month.slice(0,4),rec=db.operatingCosts[month]||{electricity:0,laborDays:{}},annual=Array.from({length:12},(_,i)=>{const key=year+'-'+String(i+1).padStart(2,'0'),r=db.operatingCosts[key]||{electricity:0,laborDays:{}},labor=laborRoles.reduce((a,x)=>a+x.rate*(Number(r.laborDays?.[x.id])||0),0);return {month:key,electricity:Number(r.electricity)||0,labor,total:(Number(r.electricity)||0)+labor,has:!!db.operatingCosts[key]}});
  const yElectric=annual.reduce((a,x)=>a+x.electricity,0),yLabor=annual.reduce((a,x)=>a+x.labor,0),yTotal=yElectric+yLabor,days=laborRoles.reduce((a,x)=>a+(Number(rec.laborDays?.[x.id])||0),0),mLabor=laborRoles.reduce((a,x)=>a+x.rate*(Number(rec.laborDays?.[x.id])||0),0);
  return head('expenses','')+'<div class="toolbar"><label style="font-size:12px;font-weight:700">Tháng theo dõi</label><input type="month" id="expenseMonth" value="'+month+'" onchange="setExpenseMonth(this.value)"></div>'+
  '<div class="stats">'+stat('Tiền điện trong tháng',money(rec.electricity||0),'Nhập theo hóa đơn điện 3 pha','⚡')+stat('Tiền công trong tháng',money(mLabor),num(days)+' ngày công cộng dồn','♙')+stat('Tổng chi phí tháng',money((Number(rec.electricity)||0)+mLabor),'Điện + nhân công','₫')+stat('Tổng chi phí năm '+year,money(yTotal),'Đã nhập '+annual.filter(x=>x.has).length+'/12 tháng','▦')+'</div>'+
@@ -363,12 +364,27 @@ function expensesPage(){
  annual.map(x=>'<tr><td>'+x.month.split('-').reverse().join('/')+'</td><td class="right money">'+money(x.electricity)+'</td><td class="right money">'+money(x.labor)+'</td><td class="right money"><b>'+money(x.total)+'</b></td><td>'+(x.has?'<span class="badge green">Đã nhập</span>':'<span class="badge">Chưa nhập</span>')+'</td></tr>').join('')+
  '<tr><td><b>TỔNG NĂM</b></td><td class="right money"><b>'+money(yElectric)+'</b></td><td class="right money"><b>'+money(yLabor)+'</b></td><td class="right money"><b>'+money(yTotal)+'</b></td><td></td></tr></tbody></table></div></section>';
 }
-function setExpenseMonth(m){if(!m)return;window.expenseMonth=m;window.expenseYear=m.slice(0,4);render()}
+function setExpenseMonth(m){if(!m)return;selectedExpenseMonth=String(m);render()}
 function updateExpensePreview(){
  const f=document.getElementById('expenseForm');if(!f)return;let labor=0;laborRoles.forEach(x=>{const d=Number(f.querySelector('[name="'+x.id+'"]').value)||0,a=x.rate*d;labor+=a;document.getElementById('laborAmount_'+x.id).textContent=money(a)});const electricity=Number(f.querySelector('[name="electricity"]').value)||0;document.getElementById('expenseLaborPreview').textContent=money(labor);document.getElementById('expenseElectricPreview').textContent=money(electricity);document.getElementById('expenseTotalPreview').textContent=money(labor+electricity);
 }
-function saveExpenses(e){
- e.preventDefault();const f=new FormData(e.target),month=window.expenseMonth||today().slice(0,7),laborDays={};laborRoles.forEach(x=>laborDays[x.id]=Number(f.get(x.id))||0);const electricity=Number(f.get('electricity'))||0;if(electricity<0||laborRoles.some(x=>laborDays[x.id]<0))return toast('Số tiền và ngày công không hợp lệ');db.operatingCosts=db.operatingCosts||{};db.operatingCosts[month]={electricity,laborDays,updatedAt:new Date().toISOString()};save();render();toast('Đã lưu chi phí điện và nhân công tháng '+month.split('-').reverse().join('/'));
+async function saveExpenses(e){
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button[type="submit"],button:not([type])');if(btn){btn.disabled=true;btn.textContent='Đang lưu...'}
+ try{
+  const f=new FormData(form),month=selectedExpenseMonth||today().slice(0,7),laborDays={};laborRoles.forEach(x=>laborDays[x.id]=Number(f.get(x.id))||0);const electricity=Number(f.get('electricity'))||0;
+  if(electricity<0||laborRoles.some(x=>laborDays[x.id]<0))throw new Error('Số tiền và ngày công không hợp lệ');
+  if(!authSession||!cloudReady)throw new Error('Phiên đăng nhập chưa kết nối dữ liệu đám mây. Vui lòng đăng nhập lại.');
+  db.operatingCosts=db.operatingCosts||{};db.operatingCosts[month]={electricity,laborDays,updatedAt:new Date().toISOString()};
+  const snapshot=JSON.parse(JSON.stringify(db));
+  const {error}=await cloud.from('bakery_data').upsert({id:'main',payload:snapshot,updated_by:authSession.user.id},{onConflict:'id'});
+  if(error)throw error;
+  const {data,error:verifyError}=await cloud.from('bakery_data').select('payload').eq('id','main').single();
+  if(verifyError)throw verifyError;
+  const saved=data?.payload?.operatingCosts?.[month];
+  if(!saved||Number(saved.electricity)!==electricity||laborRoles.some(x=>Number(saved.laborDays?.[x.id]||0)!==laborDays[x.id]))throw new Error('Đã gửi dữ liệu nhưng kiểm tra lại trên máy chủ chưa khớp. Chưa xác nhận lưu thành công.');
+  localStorage.setItem(KEY,JSON.stringify(db));
+  render();toast('Đã lưu và xác minh chi phí tháng '+month.split('-').reverse().join('/')+' trên cloud.');
+ }catch(err){console.error('Expense save failed:',err);toast('Không lưu được: '+(err.message||'Lỗi kết nối máy chủ'));if(btn){btn.disabled=false;btn.textContent='Lưu chi phí tháng'}}
 }
 function reportsPage(){let month=today().slice(0,7),ms=db.sales.filter(s=>s.date.startsWith(month)),ret=ms.filter(s=>s.channel==='retail'),wh=db.dailyDeliveries.filter(x=>x.date.startsWith(month)),whRevenue=wh.reduce((a,x)=>a+Number(x.qty||0)*dailyDeliveryPrice(x),0),retRevenue=total(ret),debt=ms.filter(s=>s.payment==='debt');let days=[...new Set([...ms.map(s=>s.date),...wh.map(s=>s.date)])].sort();return head('reports','<button class="btn" onclick="exportData()">↓ Sao lưu dữ liệu</button>')+'<div class="stats">'+stat('Tổng doanh thu tháng',money(whRevenue+retRevenue),month,'↗')+stat('Bán lẻ',money(retRevenue),num(qty(ret))+' ổ','▣')+stat('Bán sỉ',money(whRevenue),num(wh.reduce((a,x)=>a+Number(x.qty||0),0))+' ổ','▤')+stat('Công nợ bán lẻ',money(total(debt)),num(debt.length)+' đơn chưa trả','◷')+'</div><section class="panel"><div class="panelhead"><h2>Doanh thu theo ngày trong tháng</h2><span class="badge">'+month+'</span></div>'+(!days.length?'<div class="empty">Chưa có dữ liệu trong tháng này.</div>':'<div class="tablewrap"><table><thead><tr><th>NGÀY</th><th class="right">BÁN SỈ</th><th class="right">BÁN LẺ</th><th class="right">TỔNG THU</th></tr></thead><tbody>'+days.map(d=>'<tr><td>'+fmtDate(d)+'</td><td class="right money">'+money(dayWholesaleRevenue(d))+'</td><td class="right money">'+money(dayRetailRevenue(d))+'</td><td class="right money"><b>'+money(dayRevenue(d))+'</b></td></tr>').join('')+'</tbody></table></div>')+'</section>'}
 function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tran-ngoc-bakery-backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('Đã tạo file sao lưu')}
