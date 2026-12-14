@@ -370,7 +370,7 @@ function bindActions(root){
    if((m=click.match(/^deleteDelivery\('([^']+)'\)$/)))return deleteDelivery(m[1]);
   })}
   if(input){el.removeAttribute('oninput');el.addEventListener('input',()=>{if(input==='filterSales()')filterSales();else if(input==='updateSalePrice()')updateSalePrice();else if(input==='updateSalePrice(false)')updateSalePrice(false);else if(input==='updateDeliveryTotal()')updateDeliveryTotal();else if(input==='updateRetailPreview()')updateRetailPreview()})}
-  if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='renderRetailDate(this.value)')renderRetailDate(event.target.value);else if(change==='setDashboardDate(this.value)')setDashboardDate(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
+  if(change){el.removeAttribute('onchange');el.addEventListener('change',event=>{if(change==='renderDailyDate(this.value)')renderDailyDate(event.target.value);else if(change==='renderRetailDate(this.value)')renderRetailDate(event.target.value);else if(change==='setDashboardDate(this.value)')setDashboardDate(event.target.value);else if(change==='setExpenseMonth(this.value)')setExpenseMonth(event.target.value);else if(change==='filterSales()')filterSales();else if(change==='updateSalePrice()')updateSalePrice();else if(change==='importData(event)')importData(event)})}
  });
 }
 function setDashboardDate(d){window.dashboardDate=d||today();render()}
