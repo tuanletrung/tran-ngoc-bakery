@@ -401,7 +401,7 @@ function bindActions(root){
  });
 }
 function setDashboardDate(d){window.dashboardDate=d||today();render()}
-function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:retailPage,customers:customersPage,inventory:inventoryPage,production:productionPage,expenses:expensesPage,reports:reportsPage}[page])();bindActions(root)}
+function render(){const root=document.getElementById('app');root.innerHTML=({dashboard,daily:dailyPage,sales:retailPage,customers:customersPage,inventory:inventoryPage,production:productionPage,expenses:expensesPage,reports:reportsPage}[page])();bindActions(root);const ef=document.getElementById('expenseForm');if(ef){ef.addEventListener('submit',saveExpenses);ef.addEventListener('input',updateExpensePreview)}}
 // Không hiển thị dữ liệu trước khi xác thực và tải dữ liệu đám mây.
 </script>
 </body></html>
